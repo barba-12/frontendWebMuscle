@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Sheet + HTML Statico</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; }
+    form { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    input, button { padding: 8px 12px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    #stato { margin-top: 10px; font-size: 14px; color: #333; }
+  </style>
+</head>
+<body>
+  <h1>Google Sheet da HTML Statico</h1>
+
+  <form id="form-scrittura">
+    <input type="text" id="nome" placeholder="Nome" required />
+    <input type="text" id="valore" placeholder="Valore" required />
+    <button type="submit">Invia al foglio</button>
+  </form>
+
+  <button type="button" id="btn-aggiorna">Aggiorna dati</button>
+  <div id="stato"></div>
+
+  <table>
+    <thead id="tabella-head"></thead>
+    <tbody id="tabella-body"></tbody>
+  </table>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwZPJ-pSX_FFAa06531QB9lY5cefRE8Q-62LA0GMvNv08g8GfHF6ardH1t53mgSZro4mA/exec";
+
+    const statoEl = document.getElementById("stato");
+    const theadEl = document.getElementById("tabella-head");
+    const tbodyEl = document.getElementById("tabella-body");
+
+    async function leggiDati() {
+      statoEl.textContent = "Caricamento dati...";
+      try {
+        const res = await fetch(WEB_APP_URL);
+        const data = await res.json();
+        const rows = data.rows || [];
+
+        if (rows.length === 0) {
+          theadEl.innerHTML = "";
+          tbodyEl.innerHTML = "";
+          statoEl.textContent = "Il foglio è vuoto.";
+          return;
+        }
+
+        const [intestazioni, ...dati] = rows;
+        theadEl.innerHTML = "<tr>" + intestazioni.map(c => `<th>${escapeHtml(String(c))}</th>`).join("") + "</tr>";
+        tbodyEl.innerHTML = dati
+          .map(r => "<tr>" + r.map(v => `<td>${escapeHtml(String(v))}</td>`).join("") + "</tr>")
+          .join("");
+
+        statoEl.textContent = `Dati caricati (${dati.length} righe).`;
+      } catch (err) {
+        statoEl.textContent = "Errore in lettura: " + err.message;
+      }
+    }
+
+    document.getElementById("form-scrittura").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("nome").value.trim();
+      const valore = document.getElementById("valore").value.trim();
+
+      statoEl.textContent = "Invio in corso...";
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ nome, valore })
+        });
+        statoEl.textContent = "Dato inviato!";
+        e.target.reset();
+        setTimeout(leggiDati, 800);
+      } catch (err) {
+        statoEl.textContent = "Errore invio: " + err.message;
+      }
+    });
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    document.getElementById("btn-aggiorna").addEventListener("click", leggiDati);
+    leggiDati();
+  </script>
+</body>
+</html>

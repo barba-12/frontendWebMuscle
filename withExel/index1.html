@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scheda Allenamento - Lettura Google Sheet</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 16px; color: #222; }
+    .barra-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+    input, button { padding: 8px 12px; font-size: 14px; }
+    button { cursor: pointer; }
+    #stato { font-size: 14px; color: #555; margin-bottom: 16px; }
+    .card-profilo { display: flex; gap: 20px; align-items: center; border: 1px solid #ddd; padding: 16px; border-radius: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .card-profilo img { width: 160px; height: 120px; object-fit: cover; border-radius: 6px; border: 1px solid #ccc; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+    th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; font-size: 14px; }
+    th { background: #f4f4f4; }
+    .riga-vuota td { background: #fafafa; height: 14px; }
+    .timer-box { position: sticky; top: 10px; background: #1e293b; color: #fff; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .timer-tempo { font-size: 22px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Scheda Allenamento (Lettura da Google Sheets)</h1>
+
+  <div class="barra-top">
+    <label for="utente-input"><strong>Utente:</strong></label>
+    <input type="text" id="utente-input" value="Luca" />
+    <button type="button" id="btn-carica">Carica dati</button>
+    <label>
+      <input type="checkbox" id="mostra-vuote" checked />
+      Mostra righe vuote in Dati Raw
+    </label>
+  </div>
+
+  <div id="stato">Pronto.</div>
+
+  <div class="timer-box">
+    <div>
+      <div style="font-size: 12px; opacity: 0.8;">Timer Recupero</div>
+      <div class="timer-tempo" id="timer-display">00:00</div>
+    </div>
+    <div>
+      <button type="button" id="btn-stop-timer">Stop / Reset</button>
+    </div>
+  </div>
+
+  <h2>1. Profilo Utente</h2>
+  <div id="profilo-container">Nessun dato caricato.</div>
+
+  <h2>2. Esercizi Configurati</h2>
+  <table>
+    <thead id="esercizi-head"></thead>
+    <tbody id="esercizi-body"></tbody>
+  </table>
+
+  <h2>3. Dati Raw Allenamenti</h2>
+  <table>
+    <thead id="raw-head"></thead>
+    <tbody id="raw-body"></tbody>
+  </table>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby4ecWDyHYbEQqsoh_kRqTW5P032Ue9JffhdH40pH5V8QFd6wbfl-4La458WWJ_NI6Sjg/exec";
+
+    const statoEl = document.getElementById("stato");
+    const utenteInput = document.getElementById("utente-input");
+    const mostraVuoteChk = document.getElementById("mostra-vuote");
+
+    let timerInterval = null;
+    let secondiRimasti = 0;
+
+    function avviaTimer(secondi) {
+      clearInterval(timerInterval);
+      secondiRimasti = parseInt(secondi, 10) || 0;
+      aggiornaDisplayTimer();
+
+      if (secondiRimasti <= 0) return;
+
+      timerInterval = setInterval(() => {
+        secondiRimasti--;
+        aggiornaDisplayTimer();
+        if (secondiRimasti <= 0) {
+          clearInterval(timerInterval);
+          alert("Recupero terminato!");
+        }
+      }, 1000);
+    }
+
+    function aggiornaDisplayTimer() {
+      const min = String(Math.floor(secondiRimasti / 60)).padStart(2, "0");
+      const sec = String(secondiRimasti % 60).padStart(2, "0");
+      document.getElementById("timer-display").textContent = `${min}:${sec}`;
+    }
+
+    document.getElementById("btn-stop-timer").addEventListener("click", () => {
+      clearInterval(timerInterval);
+      secondiRimasti = 0;
+      aggiornaDisplayTimer();
+    });
+
+    async function fetchTab(tabName) {
+      const url = `${WEB_APP_URL}?tab=${encodeURIComponent(tabName)}`;
+      const res = await fetch(url);
+      return await res.json();
+    }
+
+    async function caricaTutto() {
+      const utente = utenteInput.value.trim();
+      if (!utente) return;
+
+      statoEl.textContent = `Caricamento schede per ${utente}...`;
+      try {
+        const [resUtenti, resEsercizi, resRaw] = await Promise.all([
+          fetchTab("Utenti"),
+          fetchTab(`${utente}_Esercizi`),
+          fetchTab(`${utente}_DatiRaw`)
+        ]);
+
+        renderProfilo(resUtenti.rows || [], utente);
+        renderEsercizi(resEsercizi.rows || []);
+        renderRaw(resRaw.rows || []);
+
+        statoEl.textContent = `Dati caricati per ${utente}.`;
+      } catch (err) {
+        statoEl.textContent = "Errore in lettura: " + err.message;
+      }
+    }
+
+    function renderProfilo(rows, utente) {
+      const container = document.getElementById("profilo-container");
+      if (rows.length < 2) {
+        container.textContent = "Tab Utenti vuota.";
+        return;
+      }
+
+      const [headers, ...dati] = rows;
+      const rigaUtente = dati.find(r => String(r[0]).trim().toLowerCase() === utente.toLowerCase());
+
+      if (!rigaUtente) {
+        container.textContent = `Utente "${utente}" non trovato nella tab Utenti.`;
+        return;
+      }
+
+      const fotoUrl = rigaUtente[4] || "";
+      container.innerHTML = `
+        <div class="card-profilo">
+          ${fotoUrl ? `<img src="${escapeHtml(fotoUrl)}" alt="Foto fisico ${escapeHtml(utente)}" />` : ""}
+          <div>
+            <p><strong>Utente:</strong> ${escapeHtml(rigaUtente[0] || "")}</p>
+            <p><strong>Peso:</strong> ${escapeHtml(rigaUtente[1] || "-")} kg | <strong>Altezza:</strong> ${escapeHtml(rigaUtente[2] || "-")} cm</p>
+            <p><strong>Ultimo aggiornamento:</strong> ${escapeHtml(rigaUtente[3] || "-")}</p>
+            <p><strong>Note:</strong> ${escapeHtml(rigaUtente[5] || "-")}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEsercizi(rows) {
+      const head = document.getElementById("esercizi-head");
+      const body = document.getElementById("esercizi-body");
+
+      if (rows.length === 0) {
+        head.innerHTML = "";
+        body.innerHTML = "<tr><td>Nessun esercizio trovato.</td></tr>";
+        return;
+      }
+
+      const [headers, ...dati] = rows;
+      head.innerHTML = "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "<th>Timer</th></tr>";
+
+      body.innerHTML = dati.map(r => {
+        const pausaSec = parseInt(r[5], 10) || 0;
+        const celle = r.map((val, idx) => {
+          // Colonna URL_Media (indice 6) resa cliccabile
+          if (idx === 6 && val && val.startsWith("http")) {
+            return `<td><a href="${escapeHtml(val)}" target="_blank" rel="noopener">Apri media</a></td>`;
+          }
+          return `<td>${escapeHtml(val || "—")}</td>`;
+        }).join("");
+
+        const btnTimer = pausaSec > 0
+          ? `<td><button type="button" onclick="avviaTimer(${pausaSec})">Avvia ${pausaSec}s</button></td>`
+          : `<td>—</td>`;
+
+        return `<tr>${celle}${btnTimer}</tr>`;
+      }).join("");
+    }
+
+    function renderRaw(rows) {
+      const head = document.getElementById("raw-head");
+      const body = document.getElementById("raw-body");
+
+      if (rows.length === 0) {
+        head.innerHTML = "";
+        body.innerHTML = "<tr><td>Nessun dato raw trovato.</td></tr>";
+        return;
+      }
+
+      const [headers, ...dati] = rows;
+      const mostraVuote = mostraVuoteChk.checked;
+
+      head.innerHTML = "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "</tr>";
+
+      const righeFiltrate = mostraVuote
+        ? dati
+        : dati.filter(r => r.some(c => String(c).trim() !== ""));
+
+      body.innerHTML = righeFiltrate.map(r => {
+        const isVuota = r.every(c => String(c).trim() === "");
+        if (isVuota) {
+          return `<tr class="riga-vuota"><td colspan="${headers.length}"></td></tr>`;
+        }
+        return "<tr>" + r.map(v => `<td>${escapeHtml(v || "—")}</td>`).join("") + "</tr>";
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    document.getElementById("btn-carica").addEventListener("click", caricaTutto);
+    mostraVuoteChk.addEventListener("change", caricaTutto);
+    caricaTutto();
+  </script>
+</body>
+</html>

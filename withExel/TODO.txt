@@ -1,0 +1,6 @@
+salvataggio dati su foglio google sheets:
+- fare piu schede nel foglio:
+    - utenti (per ogni utente creo un file nomeUtente_esercizi e uno nomeUtente_datiRaw)
+    nel foglio personale dell'untente si possono salvare dati come: peso, altezza, foto del fisico.
+    - per ogni utente creo il file dove salvo gli esercizi (nome, serie, ripetizioni, carico, elastici, pausa (includere timer direttamente nel sito), eventuali immagini/video del video (tramite url?)) 
+    - un file per il savataggio dei dati raw degli esercizi quindi con data, rep, carico ecc.. per ogni esercizio e per ogni allenamento tra ogni serie lascio uno spazio vuoto
