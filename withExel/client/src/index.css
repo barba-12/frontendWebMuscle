@@ -1,0 +1,123 @@
+/* =========================================
+   HOME STYLES
+   ========================================= */
+
+.center-column {
+  max-width: 720px;
+  margin: 0 auto 28px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #0f172a;
+}
+
+.status-banner-inline {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  color: #64748b;
+}
+
+
+/* =========================================
+   USER STYLES
+   ========================================= */
+
+.user-card-center {
+  width: 100%;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.06);
+}
+
+.user-card-center .card-title {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.user-card-center .profile-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.user-card-center .profile-content img {
+  width: 104px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  flex-shrink: 0;
+}
+
+.profile-details {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-name {
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.015em;
+  color: #0f172a;
+}
+
+.user-card-center .stats-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0;
+}
+
+.user-card-center .stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.profile-meta {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.profile-note {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #334155;
+  margin-top: 2px;
+}
+
+@media (max-width: 560px) {
+  .center-column {
+    padding: 0 16px;
+  }
+
+  .user-card-center {
+    padding: 18px;
+  }
+
+  .user-card-center .profile-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
