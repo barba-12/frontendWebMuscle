@@ -714,3 +714,257 @@ body {
     align-items: flex-start;
   }
 }
+
+/* =========================================
+   TRAINING & TRAINING PAGE STYLES
+   ========================================= */
+
+.training-card-center {
+  width: 100%;
+  margin-top: 16px;
+  padding: 20px 24px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.training-card-clickable {
+  cursor: pointer;
+}
+
+.training-card-clickable:hover {
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.1);
+}
+
+.training-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.training-card-header .card-title {
+  margin: 0;
+}
+
+.training-subtitle {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.training-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.training-page-card {
+  width: 100%;
+  padding: 22px 24px;
+}
+
+.training-form {
+  padding: 16px;
+  border-radius: var(--radius-item);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.training-form-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.training-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 12px;
+}
+
+.training-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.training-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.training-log-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-item);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+}
+
+.training-log-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.training-session-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.training-date-field {
+  min-width: 140px;
+}
+
+.training-exercises-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.training-exercise-block {
+  padding: 12px 14px;
+  border-radius: var(--radius-item);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.training-exercise-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.training-exercise-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.training-exercise-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.training-set-count {
+  min-width: 24px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.training-exercise-shared {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.training-sets-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.training-set-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training-set-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 32px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.training-compact-input {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.84rem;
+}
+
+.training-compact-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.training-reps-input {
+  width: 110px;
+  flex-shrink: 0;
+}
+
+.training-note-input {
+  flex: 1;
+  min-width: 120px;
+}
+
+@media (max-width: 520px) {
+  .training-set-compact-row {
+    flex-wrap: wrap;
+  }
+
+  .training-reps-input {
+    width: calc(100% - 44px);
+    flex: 1;
+  }
+
+  .training-note-input {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+
+.history-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.history-item-top .history-date {
+  margin-bottom: 0;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

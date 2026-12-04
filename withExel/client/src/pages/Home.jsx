@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { caricaDashboardUtente } from '../db/apiDB'
 import User from '../components/User'
 import UserPage from '../pages/UserPage'
+import Training from '../components/Training'
+import TrainingPage from '../pages/TrainingPage'
 import Plan from '../components/Plan'
 import PlanPage from '../pages/PlanPage'
 
@@ -11,8 +13,9 @@ function Home() {
   const [stato, setStato] = useState('Inizializzazione...')
   const [caricamento, setCaricamento] = useState(true)
 
-  const [mostraDettaglioUtente, setMostraDettaglioUtente] = useState(false)
-  const [mostraDettaglioScheda, setMostraDettaglioScheda] = useState(false)
+const [mostraDettaglioUtente, setMostraDettaglioUtente] = useState(false)
+const [mostraAllenamento, setMostraAllenamento] = useState(false)
+const [mostraDettaglioScheda, setMostraDettaglioScheda] = useState(false)
 
   const [profilo, setProfilo] = useState(null)
   const [eserciziRows, setEserciziRows] = useState([])
@@ -113,17 +116,47 @@ function Home() {
     caricaDati('Luca')
   }, [caricaDati])
 
- return (
+  return (
     <div className="center-column">
-      {mostraDettaglioUtente ? (
+      {caricamento && !profilo ? (
+        <div className="card user-card-center">
+          <p style={{ margin: 0, color: '#64748b' }}>Caricamento profilo di {utente}...</p>
+        </div>
+      ) : mostraDettaglioUtente ? (
         <UserPage
           profilo={profilo}
           onBack={() => setMostraDettaglioUtente(false)}
+          onProfiloChange={setProfilo}
+          onRecordAdded={(nuovoRecord) => {
+            setProfilo((prev) => {
+              if (!prev) return prev
+              const storicoAggiornato = [...(prev.storico || []), nuovoRecord]
+              return {
+                ...prev,
+                peso: nuovoRecord.peso || prev.peso,
+                altezza: nuovoRecord.altezza || prev.altezza,
+                aggiornamento: nuovoRecord.aggiornamento || prev.aggiornamento,
+                foto: nuovoRecord.fotoUrl || prev.foto,
+                note: nuovoRecord.note || prev.note,
+                storico: storicoAggiornato,
+              }
+            })
+          }}
+        />
+      ) : mostraAllenamento ? (
+        <TrainingPage
+          utente={utente}
+          eserciziRows={eserciziRows}
+          rawRows={rawRows}
+          onRawChange={setRawRows}
+          onAvviaTimer={avviaTimer}
+          onBack={() => setMostraAllenamento(false)}
         />
       ) : mostraDettaglioScheda ? (
         <PlanPage
           utente={utente}
           eserciziRows={eserciziRows}
+          onEserciziChange={setEserciziRows}
           onAvviaTimer={avviaTimer}
           onBack={() => setMostraDettaglioScheda(false)}
         />
@@ -134,9 +167,30 @@ function Home() {
             onOpenDetail={() => setMostraDettaglioUtente(true)}
           />
 
+          <Training
+            utente={utente}
+            rawRows={rawRows}
+            onOpenDetail={() => setMostraAllenamento(true)}
+          />
+
           {(timerAttivo || secondiRimasti > 0) && (
             <div className="card timer-banner">
-              {/* ... */}
+              <div>
+                <span className="timer-label">Recupero in corso</span>
+                <div className="timer-display">{formattaTempo(secondiRimasti)}</div>
+              </div>
+              <div className="timer-controls">
+                <button
+                  type="button"
+                  className="btn-back"
+                  onClick={() => avviaTimer(secondiRimasti + 15)}
+                >
+                  +15s
+                </button>
+                <button type="button" className="btn-back" onClick={fermaTimer}>
+                  Reset
+                </button>
+              </div>
             </div>
           )}
 

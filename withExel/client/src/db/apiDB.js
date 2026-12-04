@@ -330,3 +330,20 @@ export async function eliminaEsercizioScheda(
     webAppUrl
   )
 }
+
+/**
+ * Elimina una riga esistente nella tab "Utenti" usando il suo `_rowIndex`.
+ */
+export async function eliminaCheckinUtente(rowIndex, webAppUrl = DEFAULT_WEB_APP_URL) {
+  if (!rowIndex || rowIndex < 2) {
+    throw new Error('Indice riga non valido per l’eliminazione.')
+  }
+
+  return postToSheet(
+    {
+      action: 'deleteCheckin',
+      rowIndex,
+    },
+    webAppUrl
+  )
+}

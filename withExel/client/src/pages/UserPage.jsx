@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react'
-import { aggiungiCheckinUtente, DEFAULT_WEB_APP_URL } from '../db/apiDB'
+import {
+  aggiungiCheckinUtente,
+  modificaCheckinUtente,
+  eliminaCheckinUtente,
+  DEFAULT_WEB_APP_URL,
+} from '../db/apiDB'
 
 function getOggiFormattata() {
   const oggi = new Date()
@@ -13,22 +18,25 @@ function UserPage({
   profilo,
   onBack,
   onRecordAdded,
+  onProfiloChange,
   webAppUrl = DEFAULT_WEB_APP_URL,
 }) {
   const [mostraForm, setMostraForm] = useState(false)
+  const [editingItem, setEditingItem] = useState(null) // null = nuovo, oggetto = modifica
   const [pesoInput, setPesoInput] = useState('')
   const [altezzaInput, setAltezzaInput] = useState('')
   const [dataInput, setDataInput] = useState(getOggiFormattata())
   const [fotoInput, setFotoInput] = useState('')
   const [noteInput, setNoteInput] = useState('')
   const [invioInCorso, setInvioInCorso] = useState(false)
+  const [eliminazioneId, setEliminazioneId] = useState(null)
   const [esitoInvio, setEsitoInvio] = useState(null)
 
   useEffect(() => {
-    if (profilo?.altezza && profilo.altezza !== '-') {
+    if (!editingItem && profilo?.altezza && profilo.altezza !== '-') {
       setAltezzaInput(String(profilo.altezza))
     }
-  }, [profilo?.altezza])
+  }, [profilo?.altezza, editingItem])
 
   if (!profilo) {
     return (
@@ -56,15 +64,53 @@ function UserPage({
   // Dal più recente al più vecchio per la cronologia
   const cronologia = [...storico].reverse()
 
-  function apriForm() {
+  function apriNuovoForm() {
     setEsitoInvio(null)
-    if (!altezzaInput && altezza && altezza !== '-') {
-      setAltezzaInput(String(altezza))
+    setEditingItem(null)
+    setPesoInput('')
+    setAltezzaInput(altezza && altezza !== '-' ? String(altezza) : '')
+    setDataInput(getOggiFormattata())
+    setFotoInput('')
+    setNoteInput('')
+    setMostraForm(true)
+  }
+
+  function apriModificaForm(item) {
+    setEsitoInvio(null)
+    setEditingItem(item)
+    setPesoInput(item.peso || '')
+    setAltezzaInput(
+      item.altezza || (altezza && altezza !== '-' ? String(altezza) : '')
+    )
+    setDataInput(item.aggiornamento || getOggiFormattata())
+    setFotoInput(item.fotoUrl || '')
+    setNoteInput(item.note || '')
+    setMostraForm(true)
+  }
+
+  function chiudiForm() {
+    setMostraForm(false)
+    setEditingItem(null)
+    setPesoInput('')
+    setFotoInput('')
+    setNoteInput('')
+    setDataInput(getOggiFormattata())
+  }
+
+  // Ricostruisce lo stato completo del profilo partendo dal nuovo array storico
+  function costruisciProfiloAggiornato(nuovoStorico) {
+    const ultimo =
+      nuovoStorico.length > 0 ? nuovoStorico[nuovoStorico.length - 1] : null
+
+    return {
+      ...profilo,
+      peso: ultimo?.peso || '-',
+      altezza: ultimo?.altezza || '-',
+      aggiornamento: ultimo?.aggiornamento || '-',
+      foto: ultimo?.fotoUrl || '',
+      note: ultimo?.note || '-',
+      storico: nuovoStorico,
     }
-    if (!dataInput) {
-      setDataInput(getOggiFormattata())
-    }
-    setMostraForm((prev) => !prev)
   }
 
   async function handleSubmitRecord(e) {
@@ -84,34 +130,75 @@ function UserPage({
       return
     }
 
-    const nuovoRecord = {
-      id: Date.now(),
-      utente,
-      peso: pesoPulito,
-      altezza: altezzaPulita,
-      aggiornamento: dataPulita,
-      fotoUrl: fotoPulita,
-      note: notePulita,
-    }
-
     setInvioInCorso(true)
 
     try {
-      await aggiungiCheckinUtente(nuovoRecord, webAppUrl)
+      if (editingItem) {
+        if (!editingItem._rowIndex) {
+          throw new Error(
+            'Ricarica la pagina prima di modificare un record appena inserito.'
+          )
+        }
 
-      if (onRecordAdded) {
-        await onRecordAdded(nuovoRecord)
+        const recordModificato = {
+          ...editingItem,
+          utente,
+          peso: pesoPulito,
+          altezza: altezzaPulita,
+          aggiornamento: dataPulita,
+          fotoUrl: fotoPulita,
+          note: notePulita,
+        }
+
+        await modificaCheckinUtente(
+          editingItem._rowIndex,
+          recordModificato,
+          webAppUrl
+        )
+
+        const nuovoStorico = storico.map((rec) =>
+          (rec._rowIndex && rec._rowIndex === editingItem._rowIndex) ||
+          rec.id === editingItem.id
+            ? recordModificato
+            : rec
+        )
+
+        if (onProfiloChange) {
+          await onProfiloChange(costruisciProfiloAggiornato(nuovoStorico))
+        }
+
+        chiudiForm()
+        setEsitoInvio({
+          ok: true,
+          msg: 'Record aggiornato su Google Sheets.',
+        })
+      } else {
+        const nuovoRecord = {
+          id: Date.now(),
+          utente,
+          peso: pesoPulito,
+          altezza: altezzaPulita,
+          aggiornamento: dataPulita,
+          fotoUrl: fotoPulita,
+          note: notePulita,
+        }
+
+        await aggiungiCheckinUtente(nuovoRecord, webAppUrl)
+
+        if (onProfiloChange) {
+          await onProfiloChange(
+            costruisciProfiloAggiornato([...storico, nuovoRecord])
+          )
+        } else if (onRecordAdded) {
+          await onRecordAdded(nuovoRecord)
+        }
+
+        chiudiForm()
+        setEsitoInvio({
+          ok: true,
+          msg: 'Nuovo record salvato su Google Sheets e aggiunto allo storico.',
+        })
       }
-
-      setPesoInput('')
-      setFotoInput('')
-      setNoteInput('')
-      setDataInput(getOggiFormattata())
-      setMostraForm(false)
-      setEsitoInvio({
-        ok: true,
-        msg: 'Nuovo record salvato su Google Sheets e aggiunto allo storico.',
-      })
     } catch (err) {
       setEsitoInvio({
         ok: false,
@@ -119,6 +206,54 @@ function UserPage({
       })
     } finally {
       setInvioInCorso(false)
+    }
+  }
+
+  async function handleEliminaRecord(item) {
+    setEsitoInvio(null)
+
+    if (!item._rowIndex) {
+      setEsitoInvio({
+        ok: false,
+        msg: 'Ricarica la pagina prima di eliminare un record appena inserito.',
+      })
+      return
+    }
+
+    const keyId = item._rowIndex || item.id
+    setEliminazioneId(keyId)
+
+    try {
+      await eliminaCheckinUtente(item._rowIndex, webAppUrl)
+
+      // Riallinea anche gli _rowIndex delle righe successive nel foglio Utenti
+      const nuovoStorico = storico
+        .filter((rec) => rec._rowIndex !== item._rowIndex)
+        .map((rec) =>
+          rec._rowIndex && rec._rowIndex > item._rowIndex
+            ? { ...rec, _rowIndex: rec._rowIndex - 1 }
+            : rec
+        )
+
+      if (onProfiloChange) {
+        await onProfiloChange(costruisciProfiloAggiornato(nuovoStorico))
+      }
+
+      if (editingItem?._rowIndex === item._rowIndex) {
+        chiudiForm()
+      }
+
+      setEsitoInvio({
+        ok: true,
+        msg: `Record del ${item.aggiornamento || 'check-in'} eliminato.`,
+      })
+    } catch (err) {
+      setEsitoInvio({
+        ok: false,
+        msg: `Errore eliminazione: ${err.message}`,
+      })
+    } finally {
+      setEliminazioneId(null)
     }
   }
 
@@ -133,9 +268,11 @@ function UserPage({
           <button
             type="button"
             className="btn-primary-sm"
-            onClick={apriForm}
+            onClick={() =>
+              mostraForm && !editingItem ? chiudiForm() : apriNuovoForm()
+            }
           >
-            {mostraForm ? 'Chiudi form' : '+ Nuovo record'}
+            {mostraForm && !editingItem ? 'Chiudi form' : '+ Nuovo record'}
           </button>
         </div>
       </div>
@@ -152,7 +289,11 @@ function UserPage({
 
       {mostraForm && (
         <form className="checkin-form" onSubmit={handleSubmitRecord}>
-          <div className="checkin-form-title">Nuovo check-in · {utente}</div>
+          <div className="checkin-form-title">
+            {editingItem
+              ? `Modifica check-in (${editingItem.aggiornamento || 'Record'}) · ${utente}`
+              : `Nuovo check-in · ${utente}`}
+          </div>
 
           <div className="checkin-grid">
             <label className="form-field">
@@ -213,7 +354,7 @@ function UserPage({
             <button
               type="button"
               className="btn-back"
-              onClick={() => setMostraForm(false)}
+              onClick={chiudiForm}
               disabled={invioInCorso}
             >
               Annulla
@@ -223,7 +364,11 @@ function UserPage({
               className="btn-primary-sm"
               disabled={invioInCorso}
             >
-              {invioInCorso ? 'Salvataggio...' : 'Salva record'}
+              {invioInCorso
+                ? 'Salvataggio...'
+                : editingItem
+                ? 'Salva modifiche'
+                : 'Salva record'}
             </button>
           </div>
         </form>
@@ -257,29 +402,52 @@ function UserPage({
           <p className="profile-meta">Nessuna registrazione storica disponibile.</p>
         ) : (
           <div className="history-list">
-            {cronologia.map((item, idx) => (
-              <div key={item.id ?? idx} className="history-item">
-                {item.fotoUrl && (
-                  <img
-                    src={item.fotoUrl}
-                    alt={`Check-in ${item.aggiornamento || idx + 1}`}
-                    className="history-thumb"
-                  />
-                )}
-                <div className="history-info">
-                  <div className="history-date">
-                    {item.aggiornamento || `Record #${cronologia.length - idx}`}
+            {cronologia.map((item, idx) => {
+              const keyId = item._rowIndex || item.id || idx
+              return (
+                <div key={keyId} className="history-item">
+                  {item.fotoUrl && (
+                    <img
+                      src={item.fotoUrl}
+                      alt={`Check-in ${item.aggiornamento || idx + 1}`}
+                      className="history-thumb"
+                    />
+                  )}
+                  <div className="history-info">
+                    <div className="history-item-top">
+                      <div className="history-date">
+                        {item.aggiornamento || `Record #${cronologia.length - idx}`}
+                      </div>
+                      <div className="history-actions">
+                        <button
+                          type="button"
+                          className="btn-back"
+                          onClick={() => apriModificaForm(item)}
+                        >
+                          Modifica
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-back"
+                          onClick={() => handleEliminaRecord(item)}
+                          disabled={eliminazioneId === keyId}
+                        >
+                          {eliminazioneId === keyId ? '...' : 'Elimina'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="stats-row">
+                      <span className="stat-pill">Peso: {item.peso || '-'} kg</span>
+                      {item.altezza && (
+                        <span className="stat-pill">Altezza: {item.altezza} cm</span>
+                      )}
+                    </div>
+                    <div className="profile-note">{item.note || 'Nessuna nota'}</div>
                   </div>
-                  <div className="stats-row">
-                    <span className="stat-pill">Peso: {item.peso || '-'} kg</span>
-                    {item.altezza && (
-                      <span className="stat-pill">Altezza: {item.altezza} cm</span>
-                    )}
-                  </div>
-                  <div className="profile-note">{item.note || 'Nessuna nota'}</div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
