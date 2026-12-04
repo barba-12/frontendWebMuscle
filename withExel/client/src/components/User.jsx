@@ -1,4 +1,4 @@
-function User({ profilo }) {
+function User({ profilo, onOpenDetail }) {
   if (!profilo) {
     return (
       <div className="card user-card-center">
@@ -20,8 +20,24 @@ function User({ profilo }) {
   } = profilo
 
   return (
-    <div className="card user-card-center">
-      <h2 className="card-title">Profilo Utente</h2>
+    <div
+      className="card user-card-center user-card-clickable"
+      onClick={onOpenDetail}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpenDetail?.()
+        }
+      }}
+      title="Clicca per aprire i dettagli e lo storico utente"
+    >
+      <div className="user-card-header">
+        <h2 className="card-title">Profilo Utente</h2>
+        <span className="user-detail-hint">Dettagli →</span>
+      </div>
+
       <div className="profile-content">
         {foto && <img src={foto} alt={`Fisico di ${utente}`} />}
         <div className="profile-details">

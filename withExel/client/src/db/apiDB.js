@@ -39,9 +39,30 @@ export async function fetchTab(tabName, webAppUrl = DEFAULT_WEB_APP_URL) {
 }
 
 /**
+ * Invia una richiesta POST al Web App Google Apps Script.
+ * Usa `text/plain;charset=utf-8` per evitare errori di preflight CORS.
+ */
+async function postToSheet(payload, webAppUrl = DEFAULT_WEB_APP_URL) {
+  const response = await fetch(webAppUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Errore HTTP ${response.status} durante il salvataggio.`)
+  }
+
+  const data = await response.json().catch(() => ({ ok: true }))
+  if (data && data.ok === false) {
+    throw new Error(data.error || 'Errore sconosciuto da Google Apps Script.')
+  }
+
+  return data
+}
+
+/**
  * Converte una matrice di righe (con intestazioni alla prima riga) in array di oggetti.
- * @param {string[][]} rows
- * @returns {Object[]}
  */
 export function rowsToObjects(rows) {
   if (!Array.isArray(rows) || rows.length < 2) return []
@@ -50,7 +71,7 @@ export function rowsToObjects(rows) {
   const cleanHeaders = headers.map((h, idx) => String(h || '').trim() || `col_${idx}`)
 
   return bodyRows.map((row, rowIndex) => {
-    const obj = { _rowIndex: rowIndex + 2 } // Riga reale nel foglio (considerando header alla riga 1)
+    const obj = { _rowIndex: rowIndex + 2 } // Riga reale nel foglio (header = riga 1)
     cleanHeaders.forEach((key, colIndex) => {
       obj[key] = row[colIndex] !== undefined ? String(row[colIndex]).trim() : ''
     })
@@ -60,9 +81,6 @@ export function rowsToObjects(rows) {
 
 /**
  * Filtra le righe raw escludendo quelle completamente vuote.
- * @param {string[][]} rows - Matrice completa (inclusa intestazione) o solo righe dati
- * @param {boolean} [includeHeader=true]
- * @returns {string[][]}
  */
 export function filterNonEmptyRawRows(rows, includeHeader = true) {
   if (!Array.isArray(rows) || rows.length === 0) return []
@@ -78,7 +96,7 @@ export function filterNonEmptyRawRows(rows, includeHeader = true) {
   return [header, ...nonEmptyBody]
 }
 
-/*
+/**
  * Legge l'ultimo profilo aggiornato e tutto lo storico peso/foto di un utente dalla tab "Utenti".
  * Colonne: Utente | Peso_Kg | Altezza_Cm | Data_Aggiornamento | URL_Foto_Fisico | Note_Fisico
  */
@@ -90,25 +108,26 @@ export async function getProfiloUtente(nomeUtente, webAppUrl = DEFAULT_WEB_APP_U
   if (rows.length < 2) return null
 
   const [, ...dati] = rows
-  const righeUtente = dati.filter(
-    (r) => String(r[0] || '').trim().toLowerCase() === target
-  )
+  const storico = []
 
-  if (righeUtente.length === 0) return null
+  dati.forEach((riga, idx) => {
+    if (String(riga[0] || '').trim().toLowerCase() === target) {
+      storico.push({
+        id: storico.length + 1,
+        _rowIndex: idx + 2, // Indice riga reale nel foglio Google
+        utente: String(riga[0] || '').trim(),
+        peso: String(riga[1] || '').trim(),
+        altezza: String(riga[2] || '').trim(),
+        aggiornamento: String(riga[3] || '').trim(),
+        fotoUrl: String(riga[4] || '').trim(),
+        note: String(riga[5] || '').trim(),
+      })
+    }
+  })
 
-  const storico = righeUtente.map((riga, idx) => ({
-    id: idx + 1,
-    utente: String(riga[0] || '').trim(),
-    peso: String(riga[1] || '').trim(),
-    altezza: String(riga[2] || '').trim(),
-    aggiornamento: String(riga[3] || '').trim(),
-    fotoUrl: String(riga[4] || '').trim(),
-    note: String(riga[5] || '').trim(),
-  }))
+  if (storico.length === 0) return null
 
-  // L'ultima riga nel foglio è l'aggiornamento più recente
   const attuale = storico[storico.length - 1]
-
   return {
     ...attuale,
     storico,
@@ -117,9 +136,6 @@ export async function getProfiloUtente(nomeUtente, webAppUrl = DEFAULT_WEB_APP_U
 
 /**
  * Legge la configurazione esercizi per un utente (`[Nome]_Esercizi`).
- * @param {string} nomeUtente
- * @param {string} [webAppUrl]
- * @returns {Promise<{ rows: string[][], headers: string[], esercizi: Object[] }>}
  */
 export async function getEserciziUtente(nomeUtente, webAppUrl = DEFAULT_WEB_APP_URL) {
   const utente = String(nomeUtente || '').trim()
@@ -129,19 +145,22 @@ export async function getEserciziUtente(nomeUtente, webAppUrl = DEFAULT_WEB_APP_
     .filter((rec) => Object.keys(rec).some((k) => k !== '_rowIndex' && rec[k] !== ''))
     .map((rec) => ({
       ...rec,
-      pausaSec: parseInt(rec.Pausa_Sec || rec.pausa_sec || rows[0]?.indexOf('Pausa_Sec') >= 0 ? rec[headers[rows[0].indexOf('Pausa_Sec')]] : 0, 10) || 0,
+      pausaSec:
+        parseInt(
+          rec.Pausa_Sec ||
+            rec.pausa_sec ||
+            (rows[0]?.indexOf('Pausa_Sec') >= 0
+              ? rec[headers[rows[0].indexOf('Pausa_Sec')]]
+              : 0),
+          10
+        ) || 0,
     }))
 
   return { rows, headers, esercizi }
 }
 
 /**
- * Legge i dati raw per un utente (`[Nome]_DatiRaw`), con opzione di rimuovere le righe vuote.
- * @param {string} nomeUtente
- * @param {Object} [options]
- * @param {boolean} [options.includeEmptyRows=true]
- * @param {string} [options.webAppUrl]
- * @returns {Promise<{ rows: string[][], headers: string[], records: Object[] }>}
+ * Legge i dati raw per un utente (`[Nome]_DatiRaw`).
  */
 export async function getDatiRawUtente(nomeUtente, options = {}) {
   const utente = String(nomeUtente || '').trim()
@@ -190,33 +209,124 @@ export async function caricaDashboardUtente(nomeUtente, options = {}) {
   }
 }
 
-function doPost(e) {
-  try {
-    const payload = JSON.parse(e.postData.contents);
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+/* ============================================================================
+   FUNZIONI DI SCRITTURA / MODIFICA (POST verso Google Apps Script)
+   ============================================================================ */
 
-    if (payload.action === "addCheckin") {
-      const sheet = ss.getSheetByName("Utenti");
-      if (!sheet) throw new Error("Tab Utenti non trovata");
+/**
+ * Aggiunge un nuovo check-in settimanale nella tab "Utenti".
+ */
+export async function aggiungiCheckinUtente(record, webAppUrl = DEFAULT_WEB_APP_URL) {
+  return postToSheet(
+    {
+      action: 'addCheckin',
+      utente: String(record.utente || '').trim(),
+      peso: String(record.peso || '').trim(),
+      altezza: String(record.altezza || '').trim(),
+      data: String(record.data || record.aggiornamento || '').trim(),
+      fotoUrl: String(record.fotoUrl || '').trim(),
+      note: String(record.note || '').trim(),
+    },
+    webAppUrl
+  )
+}
 
-      sheet.appendRow([
-        payload.utente,
-        payload.peso,
-        payload.altezza,
-        payload.data,
-        payload.fotoUrl,
-        payload.note
-      ]);
-
-      return ContentService
-        .createTextOutput(JSON.stringify({ ok: true }))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    throw new Error("Azione non riconosciuta");
-  } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
-      .setMimeType(ContentService.MimeType.JSON);
+/**
+ * Modifica una riga esistente nella tab "Utenti" usando il suo `_rowIndex`.
+ */
+export async function modificaCheckinUtente(rowIndex, record, webAppUrl = DEFAULT_WEB_APP_URL) {
+  if (!rowIndex || rowIndex < 2) {
+    throw new Error('Indice riga non valido per la modifica.')
   }
+
+  return postToSheet(
+    {
+      action: 'updateCheckin',
+      rowIndex,
+      utente: String(record.utente || '').trim(),
+      peso: String(record.peso || '').trim(),
+      altezza: String(record.altezza || '').trim(),
+      data: String(record.data || record.aggiornamento || '').trim(),
+      fotoUrl: String(record.fotoUrl || '').trim(),
+      note: String(record.note || '').trim(),
+    },
+    webAppUrl
+  )
+}
+
+/**
+ * Aggiunge un esercizio nella tab `[Nome]_Esercizi`.
+ */
+export async function aggiungiEsercizioScheda(nomeUtente, esercizioData, webAppUrl = DEFAULT_WEB_APP_URL) {
+  const utente = String(nomeUtente || '').trim()
+  return postToSheet(
+    {
+      action: 'addEsercizio',
+      tab: `${utente}_Esercizi`,
+      record: esercizioData, // es. { Giorno, Esercizio, Serie, Ripetizioni, Carico, Elastico, Pausa_Sec, URL_Media, Note }
+    },
+    webAppUrl
+  )
+}
+
+/**
+ * Modifica una riga esistente nella tab `[Nome]_Esercizi` usando il suo `_rowIndex`.
+ */
+export async function modificaEsercizioScheda(nomeUtente, rowIndex, esercizioData, webAppUrl = DEFAULT_WEB_APP_URL) {
+  const utente = String(nomeUtente || '').trim()
+  if (!rowIndex || rowIndex < 2) {
+    throw new Error('Indice riga esercizio non valido.')
+  }
+
+  return postToSheet(
+    {
+      action: 'updateEsercizio',
+      tab: `${utente}_Esercizi`,
+      rowIndex,
+      record: esercizioData,
+    },
+    webAppUrl
+  )
+}
+
+/**
+ * Aggiunge una o più serie allenamento nella tab `[Nome]_DatiRaw`.
+ * @param {string} nomeUtente
+ * @param {Object|Object[]} righeRaw - Singolo oggetto o array di oggetti serie
+ */
+export async function aggiungiDatiRaw(nomeUtente, righeRaw, webAppUrl = DEFAULT_WEB_APP_URL) {
+  const utente = String(nomeUtente || '').trim()
+  const lista = Array.isArray(righeRaw) ? righeRaw : [righeRaw]
+
+  return postToSheet(
+    {
+      action: 'addDatiRaw',
+      tab: `${utente}_DatiRaw`,
+      records: lista,
+    },
+    webAppUrl
+  )
+}
+
+/**
+ * Elimina una riga esistente dalla tab `[Nome]_Esercizi` usando il suo `_rowIndex`.
+ */
+export async function eliminaEsercizioScheda(
+  nomeUtente,
+  rowIndex,
+  webAppUrl = DEFAULT_WEB_APP_URL
+) {
+  const utente = String(nomeUtente || '').trim()
+  if (!rowIndex || rowIndex < 2) {
+    throw new Error('Indice riga esercizio non valido per l’eliminazione.')
+  }
+
+  return postToSheet(
+    {
+      action: 'deleteEsercizio',
+      tab: `${utente}_Esercizi`,
+      rowIndex,
+    },
+    webAppUrl
+  )
 }
